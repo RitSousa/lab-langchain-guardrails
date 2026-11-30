@@ -1,7 +1,5 @@
 # Making Agents Safe
 
-**Track:** Module 3 — RAG, LangChain, agents · **When:** Week 5, Day 1 · **Status:** Optional / Extra
-
 This repository contains everything you need for this lab.
 
 ## Files

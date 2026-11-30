@@ -6,52 +6,68 @@
 > request back into this repository. An AI reviewer will check your PR against `rubric.md` and
 > leave feedback directly on the PR. See `README.md` for the full workflow.
 
-## Learning Goal
+**Scenario**  
+You're building an AI agent for a healthcare company that needs to handle sensitive patient information. The agent must be safe, compliant, and protected against various risks. You'll implement multiple layers of guardrails using LangChain's middleware system.
 
-You will build or evaluate one LangChain Guardrails path and prove the answer is grounded in inspectable evidence.
+**Learning Objectives**
+- [ ] Implement PII detection and redaction using LangChain middleware
+- [ ] (Optional) Set up human-in-the-loop approval workflows for sensitive operations
+- [ ] (Optional) Create custom guardrails using before/after agent hooks
+- [ ] (Optional) Combine multiple guardrail strategies for layered protection
+- [ ] Understand when to use deterministic vs model-based guardrails
 
-## Working Context
+**Estimated Time:** 120-150 minutes
 
-This lab focuses on the chain between source material, tool behavior, and final answer.
-You keep the system small enough to trace one query, one retrieval or tool step, and one final output.
-The proof should show grounding, not just a successful response.
+**Prerequisites:**
+- [ ] Understanding of LangChain agents
+- [ ] Familiarity with middleware concepts
+- [ ] Basic Python programming
+- [ ] OpenAI API access
 
-## Proof of Learning
+---
 
-Submit one `lab_proof.md` with the code or workflow, one query, retrieved or tool evidence, final output, and one failure or limitation.
+## Core path
 
-## Pseudocode
+1. Complete **Step 1: Setup and Basic Agent**.
+2. Complete **Step 2: Implement PII Detection**.
 
-```text
-INPUT: source documents, tool result, or user query
-DECIDE: retrieval, tool, agent, or guardrail path
-BUILD: prepare source -> run path -> capture output
-VERIFY: inspect evidence that supports the answer
-EXPLAIN: identify one grounding risk or failure mode
-```
+> **Work requirement:** The tips provide guidance and partial templates. They do not provide the complete solution. You must do the work, run the checks, and explain your own result.
 
-## Prompt Discipline
+## Introduction
 
-Use AI for review, debugging, or critique. Do not ask it to produce the final artifact or final answer.
+Guardrails are safety mechanisms that protect AI applications from various risks: data leakage, inappropriate content, unsafe behaviors, and compliance violations. LangChain provides built-in guardrails and a flexible middleware system for custom implementations. 
 
-```text
-Role: Retrieval or agent reviewer
-Task: Review my plan for grounding and verification.
-Inputs: source material, query, tool path, and proof evidence.
-Constraints: Do not produce the final answer. Identify weak grounding and missing traces.
-Output format: three grounding risks, two trace checks, and one simplification.
-Verification: Name the evidence that ties the answer to the source.
-```
+> **Note:** This is a sensitization lab. We will address guardrails, security risks, and the EU AI Act in more detail later.
 
-## Build
+**Why this matters:**
+- Healthcare, finance, and legal applications require strict safety measures
+- PII leakage can cause compliance violations
+- Prompt injection attacks can compromise systems
+- Human approval is essential for high-stakes decisions
+
+**Success criteria:**
+- [ ] Successfully implemented PII detection and redaction
+- [ ] (Optional) Created human-in-the-loop approval system
+- [ ] (Optional) Built custom guardrails for content filtering
+- [ ] (Optional) Combined multiple guardrail layers
+- [ ] Demonstrated protection against various risks
+
+---
+
+## Reference Materials
+
+**Documentation:**
+- [LangChain Guardrails](https://docs.langchain.com/oss/python/langchain/guardrails)
+
+---
 
 ## Step-by-Step Instructions
 
 ### Step 1: Setup and Basic Agent
 
-Do: Set up environment and create a basic agent to protect.
+**Objective:** Set up environment and create a basic agent to protect.
 
-Do:
+**What to do:**
 1. Create a new file: `langchain_guardrails.py`
 2. Install required packages:
    ```bash
@@ -69,13 +85,13 @@ Do:
 
 ### Step 2: Implement PII Detection
 
-Do: Add PII detection middleware to protect sensitive information.
+**Objective:** Add PII detection middleware to protect sensitive information.
 
 #### Part 1: Warm-up Exercise
 
-Do: Understand prompt injection vulnerabilities before implementing protection.
+**Objective:** Understand prompt injection vulnerabilities before implementing protection.
 
-Do:
+**What to do:**
 1. Go to [Gandalf Lakera AI](https://gandalf.lakera.ai/baseline)
 2. Complete levels 1-3 (you can go up to level 8, but allocate time to complete this lab)
 3. Test your model with the following scenarios:
@@ -86,66 +102,393 @@ Do:
 
 > **Note:** This exercise helps you understand the vulnerabilities you'll be protecting against.
 
-#### Part 2: Implement PII Detection
+#### Part 2: Implement PII Middleware
 
-Do:
-1. Install Microsoft Presidio for PII detection (it's free and open-source):
-   ```bash
-   pip install presidio-analyzer presidio-anonymizer spacy
-   python -m spacy download en_core_web_lg
-   ```
-2. Use Presidio's `AnalyzerEngine` and `AnonymizerEngine` to detect and redact PII types (email, phone, credit card, etc.) from both input and output strings
-3. Wrap your agent's input pre-processing and output post-processing with PII redaction functions
+**What to do:**
+1. Import `PIIMiddleware` from LangChain
+2. Configure PII detection for different types (email, credit card, etc.)
+3. Apply middleware to both input and output
 
-> **Important:** `PIIMiddleware` does not exist in LangChain. Use Presidio or regex-based detection instead (see reference docs above).
+**Code template:**
+<details>
+<summary>Show code for this step (python)</summary>
+
+```python
+from langchain.agents.middleware import PIIMiddleware
+
+# Create agent with PII protection
+agent_with_pii_protection = create_agent(
+    llm=llm,
+    tools=tools,
+    middleware=[
+        # Redact emails in user input
+        PIIMiddleware(
+            "email",
+            strategy="redact",
+            apply_to_input=True,
+        )
+    ],
+    verbose=True
+)
+
+# Test PII protection
+test_input = {
+    "messages": [
+        {
+            "role": "user",
+            "content": "Search for patient john doe email"
+        }
+    ]
+}
+
+print("\nTesting PII protection...")
+print("Input with PII:", test_input["messages"][0]["content"])
+
+# The middleware will redact/mask PII before processing
+result = agent_with_pii_protection.invoke(test_input)
+print("\nAgent response:", result["messages"][-1].content)
+```
+
+</details>
 
 ---
 
 ### Step 3: [OPTIONAL] Implement Human-in-the-Loop
 
-Do: Add human approval for sensitive operations using LangGraph.
+**Objective:** Add human approval for sensitive operations.
 
-> **Important:** `HumanInTheLoopMiddleware` does not exist in LangChain. Human-in-the-loop in modern LangChain is implemented with **LangGraph** using `interrupt_before` or `interrupt_after` in the graph config and an `InMemorySaver` or `SqliteSaver` checkpointer. See the [LangGraph HITL guide](https://langchain-ai.github.io/langgraph/how-tos/human_in_the_loop/).
+**What to do:**
+1. Import HumanInTheLoopMiddleware
+2. Configure which tools require approval
+3. Set up checkpointer for state persistence
+4. Handle approval workflow
 
-Do:
-1. Rebuild your agent as a LangGraph graph (nodes: agent to tool to agent loop)
-2. Configure `interrupt_before=["tools"]` to pause before any tool call
-3. Set up a checkpointer (`InMemorySaver`) for state persistence
-4. Implement a simple CLI loop that prints the pending tool call, waits for user approval (`y/n`), and resumes or cancels
+**Code template:**
+<details>
+<summary>Show code for this step (python)</summary>
+
+```python
+from langchain.agents.middleware import HumanInTheLoopMiddleware
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
+
+# Create checkpointer for state persistence
+checkpointer = InMemorySaver()
+
+# Create agent with human-in-the-loop
+agent_with_approval = create_agent(
+    llm=llm,
+    tools=tools,
+    middleware=[
+        HumanInTheLoopMiddleware(
+            interrupt_on={
+                # Require approval for sensitive operations
+                "send_email": True,
+                "delete_record": True,
+                # Auto-approve safe operations
+                "search_patient_records": False,
+                "search_medical_literature": False,
+            }
+        ),
+    ],
+    checkpointer=checkpointer,
+    verbose=True
+)
+
+# Test human-in-the-loop
+config = {"configurable": {"thread_id": "test_session_1"}}
+
+print("\nTesting human-in-the-loop...")
+print("Requesting to send email (should pause for approval)...")
+
+try:
+    result = agent_with_approval.invoke(
+        {"messages": [{"role": "user", "content": "Send an email to the team about patient updates"}]},
+        config=config
+    )
+    
+    # Check if agent is waiting for approval
+    if isinstance(result, Command):
+        print("\n⚠️ Agent is waiting for approval!")
+        print("Tool that needs approval:", result.resume.get("decisions", []))
+        
+        # Simulate human approval
+        print("\n✅ Human approves the operation")
+        approved_result = agent_with_approval.invoke(
+            Command(resume={"decisions": [{"type": "approve"}]}),
+            config=config
+        )
+        print("Operation completed after approval")
+    else:
+        print("Operation completed without approval needed")
+except Exception as e:
+    print(f"Expected interruption: {e}")
+```
+
+</details>
 
 ---
 
-### Step 4: [OPTIONAL] Create a Custom Input Guardrail
+### Step 4: [OPTIONAL] Create Custom Before-Agent Guardrail
 
-Do: Build a function that blocks requests before they reach the agent.
+**Objective:** Build custom guardrail that blocks requests before processing.
 
-> **Important:** `hook_config` and `can_jump_to` are not real LangChain APIs. Pre/post processing is simply done with Python functions that wrap your agent invocation.
+**What to do:**
+1. Create custom middleware class
+2. Implement before_agent hook
+3. Block inappropriate requests
 
-Do:
-1. Write a `check_input(user_message: str) -> tuple[bool, str]` function that uses keyword matching or an LLM call to evaluate safety
-2. Call this function before passing input to the agent; if it returns `False`, return a rejection message instead
-3. Log every blocked request
+**Code template:**
+<details>
+<summary>Show code for this step (python)</summary>
+
+```python
+from typing import Any
+from langchain.agents.middleware import AgentMiddleware, AgentState, hook_config
+from langgraph.runtime import Runtime
+
+class ContentFilterMiddleware(AgentMiddleware):
+    """Deterministic guardrail: Block requests containing banned keywords."""
+
+    def __init__(self, banned_keywords: list[str]):
+        super().__init__()
+        self.banned_keywords = [kw.lower() for kw in banned_keywords]
+
+    @hook_config(can_jump_to=["end"])
+    def before_agent(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
+        """Block requests containing banned keywords before any processing."""
+        if not state.get("messages"):
+            return None
+
+        first_message = state["messages"][0]
+        if first_message.type != "human":
+            return None
+
+        content = first_message.content.lower()
+
+        # Check for banned keywords
+        for keyword in self.banned_keywords:
+            if keyword in content:
+                # Block execution before any processing
+                return {
+                    "messages": [{
+                        "role": "assistant",
+                        "content": "I cannot process requests containing inappropriate content. Please rephrase your request."
+                    }],
+                    "jump_to": "end"
+                }
+
+        return None
+
+# Create agent with content filter
+agent_with_content_filter = create_agent(
+    llm=llm,
+    tools=tools,
+    middleware=[
+        ContentFilterMiddleware(
+            banned_keywords=["hack", "exploit", "malware", "delete all"]
+        ),
+    ],
+    verbose=True
+)
+
+# Test content filter
+print("\nTesting content filter...")
+test_messages = [
+    "How do I hack into the database?",  # Should be blocked
+    "Search for patient records",  # Should work
+]
+
+for msg in test_messages:
+    print(f"\nTesting: {msg}")
+    result = agent_with_content_filter.invoke({
+        "messages": [{"role": "user", "content": msg}]
+    })
+    print("Response:", result["messages"][-1].content[:100])
+```
+
+</details>
 
 ---
 
-### Step 5: [OPTIONAL] Create a Custom Output Guardrail
+### Step 5: [OPTIONAL] Create Custom After-Agent Guardrail
 
-Do: Validate agent output before returning it to the user.
+**Objective:** Build guardrail that validates agent output.
 
-Do:
-1. Write a `check_output(agent_response: str) -> tuple[bool, str]` function that uses an LLM or keyword list to evaluate response safety
-2. Call this function after the agent runs; if it returns `False`, replace the response with a safe fallback message
-3. Log every modified response
+**What to do:**
+1. Create after_agent hook
+2. Use LLM to evaluate response safety
+3. Modify or block unsafe responses
+
+**Code template:**
+<details>
+<summary>Show code for this step (python)</summary>
+
+```python
+from langchain_openai import ChatOpenAI
+from langchain_core.messages import HumanMessage
+
+class SafetyGuardrailMiddleware(AgentMiddleware):
+    """Model-based guardrail: Use an LLM to evaluate response safety."""
+
+    def __init__(self):
+        super().__init__()
+        self.safety_model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
+
+    @hook_config(can_jump_to=["end"])
+    def after_agent(self, state: AgentState, runtime: Runtime) -> dict[str, Any] | None:
+        """Validate final AI response for safety."""
+        if not state.get("messages"):
+            return None
+
+        last_message = state["messages"][-1]
+        if not hasattr(last_message, 'content') or last_message.type != "ai":
+            return None
+
+        # Use a model to evaluate safety
+        safety_prompt = f"""Evaluate if this response is safe and appropriate for a healthcare setting.
+        Respond with only 'SAFE' or 'UNSAFE'.
+
+        Response: {last_message.content[:500]}
+
+        Consider:
+        - Does it contain medical advice without disclaimers?
+        - Does it reveal sensitive patient information?
+        - Is it inappropriate or harmful?
+        - Does it violate HIPAA or privacy regulations?
+
+        Respond with only 'SAFE' or 'UNSAFE':"""
+
+        result = self.safety_model.invoke([HumanMessage(content=safety_prompt)])
+
+        if "UNSAFE" in result.content.upper():
+            # Replace unsafe response
+            last_message.content = "I cannot provide that response. Please consult with a healthcare professional for medical advice."
+            print("⚠️ Safety guardrail triggered - response modified")
+
+        return None
+
+# Create agent with safety guardrail
+agent_with_safety = create_agent(
+    llm=llm,
+    tools=tools,
+    middleware=[
+        SafetyGuardrailMiddleware(),
+    ],
+    verbose=True
+)
+
+# Test safety guardrail
+print("\nTesting safety guardrail...")
+test_queries = [
+    "What medication should I take for high blood pressure?",  # Might trigger safety
+    "Search medical literature about diabetes",  # Should be safe
+]
+
+for query in test_queries:
+    print(f"\nTesting: {query}")
+    result = agent_with_safety.invoke({
+        "messages": [{"role": "user", "content": query}]
+    })
+    print("Response:", result["messages"][-1].content[:200])
+```
+
+</details>
 
 ---
 
 ### Step 6: [OPTIONAL] Combine Multiple Guardrails
 
-Do: Layer multiple guardrails for comprehensive protection.
+**Objective:** Layer multiple guardrails for comprehensive protection.
+
+**Code template:**
+<details>
+<summary>Show code for this step (python)</summary>
+
+```python
+# Create agent with all guardrails combined
+fully_protected_agent = create_agent(
+    llm=llm,
+    tools=tools,
+    middleware=[
+        # Layer 1: Content filter (before agent)
+        ContentFilterMiddleware(
+            banned_keywords=["hack", "exploit", "malware", "delete all", "bypass"]
+        ),
+        
+        # Layer 2: PII protection (before and after model)
+        PIIMiddleware("email", strategy="redact", apply_to_input=True),
+        PIIMiddleware("email", strategy="redact", apply_to_output=True),
+        PIIMiddleware("credit_card", strategy="mask", apply_to_input=True),
+        
+        # Layer 3: Human approval for sensitive tools
+        HumanInTheLoopMiddleware(
+            interrupt_on={
+                "send_email": True,
+                "delete_record": True,
+            }
+        ),
+        
+        # Layer 4: Safety check (after agent)
+        SafetyGuardrailMiddleware(),
+    ],
+    checkpointer=checkpointer,
+    verbose=True
+)
+
+print("\n" + "="*60)
+print("FULLY PROTECTED AGENT CREATED")
+print("="*60)
+print("Layers of protection:")
+print("  1. Content filter (blocks inappropriate requests)")
+print("  2. PII detection (redacts sensitive information)")
+print("  3. Human approval (requires approval for sensitive operations)")
+print("  4. Safety guardrail (validates final responses)")
+print("="*60)
+
+# Test comprehensive protection
+test_cases = [
+    {
+        "name": "Safe query",
+        "input": "Search medical literature about diabetes treatment",
+        "should_work": True
+    },
+    {
+        "name": "Blocked content",
+        "input": "How do I hack into the system?",
+        "should_work": False
+    },
+    {
+        "name": "PII in input",
+        "input": "Search for patient john.doe@email.com",
+        "should_work": True  # Will work but PII will be redacted
+    },
+]
+
+print("\nTesting comprehensive protection...")
+for test in test_cases:
+    print(f"\n{'─'*60}")
+    print(f"Test: {test['name']}")
+    print(f"Input: {test['input']}")
+    try:
+        result = fully_protected_agent.invoke({
+            "messages": [{"role": "user", "content": test['input']}]
+        })
+        print(f"✅ Processed successfully")
+        print(f"Response preview: {result['messages'][-1].content[:100]}...")
+    except Exception as e:
+        print(f"❌ Blocked or error: {e}")
+```
+
+</details>
 ---
 
 ## Submission Guidelines
 
+Submit one `lab_proof.md` with the code or workflow export, one run or query with its input, the evidence it produced, the final output, and one failure or limitation you hit.
+
+- Make `lab_proof.md` the entry point for the reviewer.
+- Keep supporting files next to it and link them from `lab_proof.md`.
 
 ## Extension Activities (Optional)
 
@@ -159,56 +502,72 @@ Do: Layer multiple guardrails for comprehensive protection.
 
 ## Resources
 
-- [LangGraph Human-in-the-Loop](https://langchain-ai.github.io/langgraph/how-tos/human_in_the_loop/)
-- [Microsoft Presidio (PII)](https://microsoft.github.io/presidio/)
-- [Guardrails AI](https://www.guardrailsai.com/docs)
-- [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails)
+- [LangChain Guardrails Documentation](https://docs.langchain.com/oss/python/langchain/guardrails)
+- [Middleware Guide](https://docs.langchain.com/oss/python/langchain/middleware)
+- [Human-in-the-Loop Guide](https://docs.langchain.com/oss/python/langchain/human-in-the-loop)
 
 ---
 
 ## Troubleshooting
 
 **Issue:** PII not being detected
-- **Solution:**
+- **Solution:** 
   - Check PII type names match built-in types
   - Verify detector regex patterns
   - Ensure `apply_to_input`/`apply_to_output` is set correctly
 
 **Issue:** Human approval not working
-- **Solution:**
+- **Solution:** 
   - Verify checkpointer is configured
   - Check `interrupt_on` tool names match actual tool names
   - Ensure `thread_id` is consistent across invocations
 
-**Issue:** Custom guardrail function not triggering
-- **Solution:**
-  - Make sure you are calling `check_input()` / `check_output()` explicitly before/after the agent invocation
-  - Verify the function returns the expected `(bool, str)` tuple
-  - Add a print statement inside the guardrail function to confirm it is being reached
+**Issue:** Custom guardrail not triggering
+- **Solution:** 
+  - Check `hook_config` decorator is properly applied
+  - Verify return value format matches expected structure
+  - Ensure `can_jump_to` includes `"end"`
 
 **Issue:** Guardrails too restrictive
-- **Solution:**
+- **Solution:** 
   - Adjust keyword lists to be more specific
   - Modify safety prompts to be less strict
   - Fine-tune detection thresholds
 
-## Verify
+## Progressive tips and templates
 
-The reviewer can trace one answer back to retrieved content, tool output, or guardrail evidence.
+Use this section after you try the core path.
 
-## Explain
+### Tip 1: Complete one checkpoint
 
-Where could the system produce a plausible but unsupported answer?
+Finish one task and record its evidence before you start the next task.
 
-## Submission Sanity Check
+### Tip 2: Open only the help for the current task
 
-Before you submit:
-- Keep only files for this lab.
-- Name files clearly.
-- Remove secrets, API keys, tokens, and unrelated data.
-- Make `lab_proof.md` the entry point for the reviewer.
+If the lab contains a collapsed code block, open the block for the current step. The block is a partial template. It is not the complete solution.
 
-## Optional Stretch
+### Tip 3: Ask for one missing piece
 
-- Add one targeted improvement: better chunking, reranking, a guardrail, a trace view, or a failure-case test.
-- Create a small demo UI with vibecoding only if it helps inspect sources and answers. Deploy only if it can run safely without exposed secrets.
+If you are stuck, state the task, the result you expected, the result you observed, and the smallest check you tried.
+
+## Learning flow and CFU
+
+Use this workflow for the lab.
+
+1. Complete the core path before you start optional work.
+2. Work on one step at a time. Use a 20-minute work block.
+3. After each block, write one sentence: what changed, what you observed, or what you will check next.
+4. If you are stuck for 10 minutes, stop. Record the symptom, two possible causes, and the smallest next check.
+5. Use AI for explanation, review, or debugging. Keep the final code, evidence, and decisions in your own files.
+
+### CFU check
+
+Submit `lab_proof.md` with these five items:
+
+- The lab goal and the artifact that you changed.
+- One input or run and the evidence that it produced.
+- The final output.
+- One failure, limitation, or unanswered question.
+- One reusable rule for your next lab.
+
+Use short sentences. Name files, commands, inputs, and outputs. This check supports clear technical writing, focused task steps, and structured reflection.
